@@ -11,8 +11,8 @@ use std::{
 };
 
 use zeroconf::{
-    browser::TMdnsBrowser, event_loop::TEventLoop, txt_record::TTxtRecord, MdnsBrowser,
-    ServiceDiscovery, ServiceType, TxtRecord,
+    browser::TMdnsBrowser, event_loop::TEventLoop, txt_record::TTxtRecord, BrowserEvent,
+    MdnsBrowser, ServiceType, TxtRecord,
 };
 
 use crate::{
@@ -48,7 +48,7 @@ impl ScannerFinder {
         log::info!("Looking for scanners with {service_type:?}");
 
         let mut browser = MdnsBrowser::new(service_type);
-        browser.set_service_discovered_callback(Box::new(Self::on_service_discovered));
+        browser.set_service_callback(Box::new(Self::on_service_discovered));
         browser.set_context(Box::new(Arc::clone(&self.scanners)));
 
         let event_loop = browser.browse_services()?;
@@ -80,11 +80,12 @@ impl ScannerFinder {
     }
 
     fn on_service_discovered(
-        result: zeroconf::Result<ServiceDiscovery>,
-        context: Option<Arc<dyn Any>>,
+        result: zeroconf::Result<BrowserEvent>,
+        context: Option<Arc<dyn Any + Send + Sync>>,
     ) {
         let service = match result {
-            Ok(service) => service,
+            Ok(BrowserEvent::Add(service)) => service,
+            Ok(BrowserEvent::Remove(_)) => todo!(),
             Err(err) => {
                 log::info!("Error during scanner discovery (continuing): {err}");
                 return;

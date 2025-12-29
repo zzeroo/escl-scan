@@ -3,10 +3,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at https://mozilla.org/MPL/2.0/.
  */
-
-extern crate clap;
-extern crate scan;
-
 use clap::{Args, Parser, ValueEnum};
 use scan::scanner::Scanner;
 use scan::scannerfinder::ScannerFinder;
@@ -18,7 +14,7 @@ use std::process::exit;
 enum CliColorMode {
     BlackAndWhite,
     Grayscale,
-    RGB,
+    Rgb,
 }
 
 impl From<CliColorMode> for String {
@@ -26,22 +22,22 @@ impl From<CliColorMode> for String {
         match value {
             CliColorMode::BlackAndWhite => "BlackAndWhite1".to_string(),
             CliColorMode::Grayscale => "Grayscale8".to_string(),
-            CliColorMode::RGB => "RGB24".to_string(),
+            CliColorMode::Rgb => "RGB24".to_string(),
         }
     }
 }
 
 #[derive(Clone, ValueEnum)]
 enum CliOutputFormat {
-    JPG,
-    PDF,
+    Jpg,
+    Pdf,
 }
 
 impl From<CliOutputFormat> for String {
     fn from(value: CliOutputFormat) -> Self {
         match value {
-            CliOutputFormat::JPG => "image/jpeg".to_string(),
-            CliOutputFormat::PDF => "application/pdf".to_string(),
+            CliOutputFormat::Jpg => "image/jpeg".to_string(),
+            CliOutputFormat::Pdf => "application/pdf".to_string(),
         }
     }
 }
@@ -171,7 +167,7 @@ fn list_scanners() {
         }
     };
 
-    if scanners.len() == 0 {
+    if scanners.is_empty() {
         println!("No scanners found");
     } else if scanners.len() == 1 {
         println!("Found 1 scanner:");
@@ -186,7 +182,7 @@ fn list_scanners() {
 
 fn get_scanner(cli: &Cli) -> Result<Scanner, String> {
     if let Some(host) = &cli.device.host {
-        return match Scanner::new("Manually Configured", &host, "eSCL") {
+        return match Scanner::new("Manually Configured", host, "eSCL") {
             Ok(scanner) => Ok(scanner),
             Err(err) => Err(format!("{err}")),
         };
@@ -201,7 +197,7 @@ fn get_scanner(cli: &Cli) -> Result<Scanner, String> {
         return Ok(scanner.clone());
     }
 
-    return Err("No scanners found".to_string());
+    Err("No scanners found".to_string())
 }
 
 fn main() {

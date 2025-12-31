@@ -30,7 +30,7 @@ impl Scanner {
     }
 
     fn get_capabilities(base_url: &str) -> Result<structs::ScannerCapabilities, ScannerError> {
-        let response = reqwest::blocking::get(&format!("{}/ScannerCapabilities", base_url))?;
+        let response = reqwest::blocking::get(format!("{}/ScannerCapabilities", base_url))?;
         let response_string = response.text().expect("text is a string");
         log::debug!("> Capabilities: {response_string}");
         let scanner_capabilities: structs::ScannerCapabilities =
@@ -55,7 +55,7 @@ impl Scanner {
 
     pub fn get_status(&self) -> Result<structs::ScannerState, ScannerError> {
         log::info!("Getting scanner status");
-        let response = reqwest::blocking::get(&format!("{}/ScannerStatus", self.base_url))?;
+        let response = reqwest::blocking::get(format!("{}/ScannerStatus", self.base_url))?;
         log::debug!("ScannerStatus: {:?}", response);
 
         let response_string = response.text().expect("text is a string");
@@ -131,7 +131,7 @@ impl Scanner {
         };
 
         let download_url = format!("{}/NextDocument", location);
-        return self.download_scanned_pages(&scan_settings, &download_url, destination_file);
+        self.download_scanned_pages(scan_settings, &download_url, destination_file)
     }
 
     fn download_scanned_pages(
@@ -217,10 +217,10 @@ impl Scanner {
                 self.merge_scanned_page(Path::new(destination_file), tmp_page_path)?;
             } else {
                 log::info!("Storing scanned page as {destination_file}");
-                fs::rename(tmp_page_path, &destination_file)?;
+                fs::rename(tmp_page_path, destination_file)?;
             }
         } else {
-            let page_file_name = self.make_jpg_file_name(&destination_file, page_idx)?;
+            let page_file_name = self.make_jpg_file_name(destination_file, page_idx)?;
             log::info!("Storing scanned page as {page_file_name}");
             fs::rename(tmp_page_path, &page_file_name)?;
         }
@@ -261,7 +261,7 @@ impl Scanner {
                 code: ErrorCode::FilesystemError,
                 message: format!(
                     "Failed to determine an alternative to existing destination file: \"{}\"",
-                    destination_file.to_string()
+                    destination_file
                 ),
             });
         }
@@ -296,11 +296,11 @@ impl Scanner {
 
             documents_pages.extend(
                 doc.get_pages()
-                    .into_iter()
-                    .map(|(_, object_id)| {
+                    .into_values()
+                    .map(|object_id| {
                         if !first {
                             let bookmark = Bookmark::new(
-                                String::from(format!("Page_{}", pagenum)),
+                                format!("Page_{}", pagenum),
                                 [0.0, 0.0, 1.0],
                                 0,
                                 object_id,
@@ -409,8 +409,8 @@ impl Scanner {
             dictionary.set(
                 "Kids",
                 documents_pages
-                    .into_iter()
-                    .map(|(object_id, _)| Object::Reference(object_id))
+                    .into_keys()
+                    .map(Object::Reference)
                     .collect::<Vec<_>>(),
             );
 
@@ -442,10 +442,9 @@ impl Scanner {
 
         //Set all bookmarks to the PDF Object tree then set the Outlines to the Bookmark content map.
         if let Some(n) = document.build_outline() {
-            if let Ok(x) = document.get_object_mut(catalog_object.0) {
-                if let Object::Dictionary(ref mut dict) = x {
-                    dict.set("Outlines", Object::Reference(n));
-                }
+            if let Ok(Object::Dictionary(ref mut dict)) = document.get_object_mut(catalog_object.0)
+            {
+                dict.set("Outlines", Object::Reference(n));
             }
         }
 

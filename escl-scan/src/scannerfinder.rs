@@ -11,8 +11,8 @@ use std::{
 };
 
 use zeroconf::{
-    browser::TMdnsBrowser, event_loop::TEventLoop, txt_record::TTxtRecord, MdnsBrowser,
-    ServiceDiscovery, ServiceType, TxtRecord,
+    browser::TMdnsBrowser, event_loop::TEventLoop, txt_record::TTxtRecord, BrowserEvent,
+    MdnsBrowser, ServiceType, TxtRecord,
 };
 
 use crate::{
@@ -22,6 +22,12 @@ use crate::{
 
 pub struct ScannerFinder {
     scanners: Arc<Mutex<Vec<Scanner>>>,
+}
+
+impl Default for ScannerFinder {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ScannerFinder {
@@ -39,16 +45,16 @@ impl ScannerFinder {
             }
         }
 
-        return false;
+        false
     }
 
     pub fn find(&mut self, name: Option<&str>) -> Result<Vec<Scanner>, ScannerError> {
         let service_type =
-            ServiceType::with_sub_types(&"uscan", &"tcp", vec![]).expect("invalid service type");
+            ServiceType::with_sub_types("uscan", "tcp", vec![]).expect("invalid service type");
         log::info!("Looking for scanners with {service_type:?}");
 
         let mut browser = MdnsBrowser::new(service_type);
-        browser.set_service_discovered_callback(Box::new(Self::on_service_discovered));
+        browser.set_service_callback(Box::new(Self::on_service_discovered));
         browser.set_context(Box::new(Arc::clone(&self.scanners)));
 
         let event_loop = browser.browse_services()?;
@@ -68,23 +74,24 @@ impl ScannerFinder {
 
         if let Some(name) = name {
             log::info!("No scanner found for name {name}");
-            return Err(ScannerError {
+            Err(ScannerError {
                 code: ErrorCode::NoScannerFound,
                 message: name.to_string(),
-            });
+            })
         } else {
             let scanners = self.scanners.lock().unwrap();
             log::info!("Found {} scanners on the network", scanners.len());
-            return Ok(scanners.clone());
-        };
+            Ok(scanners.clone())
+        }
     }
 
     fn on_service_discovered(
-        result: zeroconf::Result<ServiceDiscovery>,
-        context: Option<Arc<dyn Any>>,
+        result: zeroconf::Result<BrowserEvent>,
+        context: Option<Arc<dyn Any + Send + Sync>>,
     ) {
         let service = match result {
-            Ok(service) => service,
+            Ok(BrowserEvent::Add(service)) => service,
+            Ok(BrowserEvent::Remove(_)) => return,
             Err(err) => {
                 log::info!("Error during scanner discovery (continuing): {err}");
                 return;

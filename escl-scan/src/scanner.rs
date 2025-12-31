@@ -69,7 +69,7 @@ impl Scanner {
 
     pub fn make_settings(&self) -> structs::ScanSettings {
         structs::ScanSettings {
-            version: "2.6".to_string(),
+            version: self.capabilities.version.clone(),
             scan_regions: structs::ScanRegion {
                 x_offset: 0,
                 y_offset: 0,
